@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bus Reservation System — Simple & Calm Seat Booking</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans, DM Sans & IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Light Purple Minimalist Design Tokens -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'lavender-canvas': '#F7F5FC',
+            'lavender-card': '#FFFFFF',
+            'lavender-tint': '#F1ECFA',
+            'lavender-soft': '#E7DFFA',
+            'lavender-border': '#DDD3F3',
+            'plum-primary': '#7C3AED',
+            'plum-hover': '#6D28D9',
+            'plum-deep': '#4C1D95',
+            'mint-available': '#ECFDF5',
+            'mint-border': '#A7F3D0',
+            'mint-text': '#065F46',
+            'slate-ink': '#1E1B2E',
+            'slate-muted': '#5B5470',
+            'rose-cancel': '#FFF1F2',
+            'rose-border': '#FECDD3',
+            'rose-text': '#9F1239',
+          },
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'sans-serif'],
+            sans: ['"DM Sans"', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace'],
+          },
+          boxShadow: {
+            'soft-card': '0 4px 24px -4px rgba(124, 58, 237, 0.06), 0 1px 3px 0 rgba(30, 27, 46, 0.04)',
+            'seat-selected': '0 6px 16px -2px rgba(124, 58, 237, 0.32)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .seat-btn {
+      transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .seat-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+    .seat-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-in {
+      animation: fadeSlideUp 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-lavender-canvas text-slate-ink font-sans antialiased min-h-screen flex flex-col selection:bg-lavender-soft selection:text-plum-deep">
+  <!-- Calm Top Bar -->
+  <header class="bg-lavender-card/90 backdrop-blur-md border-b border-lavender-border sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-plum-primary to-plum-hover text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 6v6" />
+            <path d="M15 6v6" />
+            <path d="M2 12h19.6" />
+            <path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3" />
+            <circle cx="7" cy="18" r="2" />
+            <path d="M9 18h5" />
+            <circle cx="16" cy="18" r="2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display text-xl sm:text-2xl font-bold text-slate-ink tracking-tight leading-tight">
+            Bus Reservation System
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-muted">
+            Easy Bus Seat Booking
+          </p>
+        </div>
+      </div>
+
+      <!-- Top Action Buttons -->
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <div id="auth-guest-actions" class="flex items-center gap-2">
+          <button type="button" id="open-login-btn" class="px-3 py-2.5 rounded-xl text-sm font-semibold text-plum-deep hover:bg-lavender-tint transition-colors focus:outline-none focus:ring-2 focus:ring-plum-primary/40">
+            Log In
+          </button>
+          <button type="button" id="open-signup-btn" class="px-3 py-2.5 rounded-xl bg-plum-primary hover:bg-plum-hover text-white text-sm font-semibold shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-plum-primary/40">
+            Create Account
+          </button>
+        </div>
+        <div id="auth-user-actions" class="hidden items-center gap-2">
+          <span id="signed-in-label" class="hidden sm:inline text-xs font-semibold text-slate-muted max-w-32 truncate"></span>
+          <button type="button" id="logout-btn" class="px-3 py-2.5 rounded-xl border border-lavender-border text-sm font-semibold text-plum-deep hover:bg-lavender-tint transition-colors focus:outline-none focus:ring-2 focus:ring-plum-primary/40">
+            Sign Out / Log Out
+          </button>
+        </div>
+
+        <div class="hidden md:flex items-center gap-2 px-3.5 py-2 rounded-full bg-lavender-tint border border-lavender-border text-xs font-semibold text-plum-deep">
+          <span class="w-2 h-2 rounded-full bg-plum-primary"></span>
+          <span id="header-fleet-count" class="tabular-nums">3 of 5 Buses Ready</span>
+        </div>
+
+        <button
+          type="button"
+          id="open-c-code-btn"
+          class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-lavender-tint hover:bg-lavender-soft text-plum-deep border border-lavender-border text-sm font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-plum-primary/40"
+        >
+          <svg class="w-4 h-4 text-plum-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+          <span>C Code & Output</span>
+        </button>
+
+        <button
+          type="button"
+          id="open-add-bus-btn"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-plum-primary hover:bg-plum-hover text-white text-sm font-semibold shadow-sm transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-plum-primary/40"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Add New Bus</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+    <!-- Step 1: Bus & Route Selector -->
+    <section aria-labelledby="step-1-heading" class="mb-8">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-lavender-soft text-plum-deep font-display text-sm font-bold flex items-center justify-center">1</span>
+          <div>
+            <h2 id="step-1-heading" class="font-display text-lg sm:text-xl font-bold text-slate-ink">
+              Choose Your Bus & Route
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-muted">Pick where you are traveling from and to</p>
+          </div>
+        </div>
+
+        <div id="route-filter-bar" class="flex flex-wrap items-center gap-2"></div>
+      </div>
+
+      <div id="bus-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" role="listbox" aria-label="Available buses"></div>
+    </section>
+
+    <!-- Step 2 & Step 3: Seat Map + Booking Card -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+      <!-- STEP 2: 40-Seat Bus Map -->
+      <section aria-labelledby="step-2-heading" class="lg:col-span-7 bg-lavender-card rounded-3xl border border-lavender-border shadow-soft-card p-5 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-6 border-b border-lavender-border">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-full bg-lavender-soft text-plum-deep font-display text-sm font-bold flex items-center justify-center shrink-0">2</span>
+            <div>
+              <h2 id="step-2-heading" class="font-display text-lg sm:text-xl font-bold text-slate-ink">
+                Tap a Seat Number
+              </h2>
+              <p id="active-bus-subtitle" class="text-sm text-slate-muted">
+                Metro Express 101 &middot; 34 seats open
+              </p>
+            </div>
+          </div>
+
+          <!-- Color Key -->
+          <div class="flex flex-wrap items-center gap-3 bg-lavender-tint/80 px-3.5 py-2 rounded-2xl border border-lavender-border text-xs font-semibold">
+            <div class="flex items-center gap-1.5 text-mint-text">
+              <span class="w-3.5 h-3.5 rounded bg-mint-available border border-mint-border inline-block"></span>
+              <span>Free</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-plum-deep">
+              <span class="w-3.5 h-3.5 rounded bg-plum-primary inline-block"></span>
+              <span>Your Choice</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-slate-muted">
+              <span class="w-3.5 h-3.5 rounded bg-lavender-tint border border-lavender-border inline-block"></span>
+              <span>Taken</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="empty-bus-view" class="hidden py-14 text-center">
+          <p class="font-display text-lg font-bold text-slate-ink">No buses available yet</p>
+          <p class="text-sm text-slate-muted mt-1 mb-5">Tap the button below to add your first bus.</p>
+          <button
+            type="button"
+            onclick="openAddBusModal()"
+            class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-plum-primary text-white text-sm font-semibold hover:bg-plum-hover transition-colors"
+          >
+            <span>Add New Bus</span>
+          </button>
+        </div>
+
+        <div id="coach-cabin-wrapper" class="max-w-md mx-auto mt-6">
+          <!-- Front Driver Area -->
+          <div class="rounded-t-3xl bg-lavender-tint border border-lavender-border px-5 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-xs font-semibold text-plum-deep">
+              <svg class="w-4 h-4 text-plum-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <circle cx="12" cy="12" r="3"></circle>
+                <line x1="12" y1="2" x2="12" y2="9"></line>
+                <line x1="4.93" y1="19.07" x2="9.88" y2="14.12"></line>
+                <line x1="19.07" y1="19.07" x2="14.12" y2="14.12"></line>
+              </svg>
+              <span>Front of Bus (Driver)</span>
+            </div>
+            <span class="text-xs font-medium text-slate-muted">40 Seats</span>
+          </div>
+
+          <!-- 10 Rows of 2+2 Seats -->
+          <div class="border-x border-lavender-border bg-white px-3.5 sm:px-6 py-5">
+            <div class="grid grid-cols-[1fr_1fr_32px_1fr_1fr] gap-2 text-center mb-3 text-[11px] font-semibold text-slate-muted">
+              <span>Window</span>
+              <span>Aisle</span>
+              <span></span>
+              <span>Aisle</span>
+              <span>Window</span>
+            </div>
+
+            <div id="seat-grid" class="space-y-2.5" role="grid" aria-label="Bus seat map"></div>
+          </div>
+
+          <!-- Back of Bus -->
+          <div class="rounded-b-3xl bg-lavender-tint border border-lavender-border px-5 py-3 text-center text-xs font-medium text-slate-muted">
+            Back of Bus
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: Confirmation & Action Panel -->
+      <aside aria-labelledby="step-3-heading" class="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
+        <div class="bg-lavender-card rounded-3xl border border-lavender-border shadow-soft-card p-6 sm:p-7">
+          <div class="flex items-center gap-2.5 mb-5">
+            <span class="w-7 h-7 rounded-full bg-lavender-soft text-plum-deep font-display text-sm font-bold flex items-center justify-center shrink-0">3</span>
+            <div>
+              <h2 id="step-3-heading" class="font-display text-lg sm:text-xl font-bold text-slate-ink">
+                Confirm Your Seat
+              </h2>
+              <p class="text-sm text-slate-muted">Review your choice and tap below</p>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-lavender-tint/70 border border-lavender-border p-5 space-y-4">
+            <div class="flex items-center justify-between pb-3.5 border-b border-lavender-border">
+              <div>
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-muted">Selected Bus</span>
+                <div id="summary-bus-name" class="font-display text-lg font-bold text-slate-ink mt-0.5">
+                  Metro Express 101
+                </div>
+                <div id="summary-bus-route" class="inline-flex items-center gap-1.5 text-xs font-semibold text-plum-deep mt-1">
+                  <span>Hyderabad</span>
+                  <span aria-hidden="true">&rarr;</span>
+                  <span>Bangalore</span>
+                </div>
+              </div>
+              <span id="summary-bus-id" class="px-3 py-1 rounded-full bg-white border border-lavender-border font-mono text-xs font-semibold text-plum-deep tabular-nums">
+                Bus #101
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3.5">
+                <div id="summary-seat-box" class="w-14 h-14 rounded-2xl bg-plum-primary text-white font-display text-2xl font-bold flex items-center justify-center shadow-sm tabular-nums">
+                  01
+                </div>
+                <div>
+                  <div id="summary-seat-label" class="font-display text-base font-bold text-slate-ink">
+                    Seat 01 (Window)
+                  </div>
+                  <div id="summary-seat-status-text" class="text-sm text-mint-text font-medium mt-0.5">
+                    Ready to book
+                  </div>
+                </div>
+              </div>
+
+              <span id="summary-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-mint-available text-mint-text border border-mint-border">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                Free
+              </span>
+            </div>
+          </div>
+
+          <div class="mt-6 space-y-3">
+            <button
+              type="button"
+              id="book-seat-btn"
+              class="w-full py-4 px-5 rounded-2xl bg-plum-primary hover:bg-plum-hover disabled:opacity-40 disabled:cursor-not-allowed text-white font-display text-base font-bold shadow-sm flex items-center justify-center gap-2.5 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-plum-primary/40"
+            >
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span id="book-seat-label">Book Selected Seats (0)</span>
+            </button>
+
+            <button
+              type="button"
+              id="cancel-seat-btn"
+              class="w-full py-3.5 px-5 rounded-2xl bg-rose-cancel hover:bg-rose-border/50 disabled:opacity-40 disabled:cursor-not-allowed text-rose-text border border-rose-border font-display text-sm font-bold flex items-center justify-center gap-2 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-rose-400/40"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+              <span>Cancel Booking</span>
+            </button>
+          </div>
+
+          <p class="mt-5 text-center text-xs text-slate-muted leading-relaxed">
+            Select several free seats by tapping them, then choose Book Selected Seats. Tap one taken seat to cancel it.
+          </p>
+        </div>
+
+        <!-- Live C Struct Memory Card -->
+        <div class="bg-lavender-card rounded-3xl border border-lavender-border shadow-soft-card p-5">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-plum-deep">Live C Struct Memory</span>
+            <span class="font-mono text-[11px] font-semibold text-slate-muted">bus_reservation.c</span>
+          </div>
+          <pre id="live-c-struct" class="rounded-2xl bg-lavender-canvas border border-lavender-border p-3.5 font-mono text-xs text-slate-ink overflow-x-auto leading-relaxed tabular-nums"></pre>
+        </div>
+      </aside>
+
+    </div>
+  </main>
+
+  <!-- Add New Bus Modal -->
+  <div id="add-bus-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-ink/40 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="bg-lavender-card border border-lavender-border rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-xl animate-in">
+      <div class="flex items-center justify-between pb-4 border-b border-lavender-border">
+        <div>
+          <h3 id="modal-title" class="font-display text-xl font-bold text-slate-ink">Add a New Bus</h3>
+          <p class="text-xs text-slate-muted mt-0.5">Starts with 40 free seats ready for booking</p>
+        </div>
+        <button type="button" id="close-modal-btn" class="p-2 rounded-xl text-slate-muted hover:bg-lavender-tint transition-colors" aria-label="Close">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="add-bus-form" class="mt-5 space-y-4">
+        <div>
+          <label for="bus-number-input" class="block text-sm font-semibold text-slate-ink mb-1.5">
+            Bus Number (ID)
+          </label>
+          <input
+            type="number"
+            id="bus-number-input"
+            required
+            min="1"
+            max="9999"
+            placeholder="Example: 405"
+            class="w-full px-4 py-3 rounded-xl border border-lavender-border bg-lavender-canvas/50 text-base text-slate-ink focus:outline-none focus:ring-2 focus:ring-plum-primary focus:bg-white transition-all"
+          />
+        </div>
+
+        <div>
+          <label for="bus-route-input" class="block text-sm font-semibold text-slate-ink mb-1.5">
+            Bus Name
+          </label>
+          <input
+            type="text"
+            id="bus-route-input"
+            required
+            maxlength="40"
+            placeholder="Example: Royal Express 405"
+            class="w-full px-4 py-3 rounded-xl border border-lavender-border bg-lavender-canvas/50 text-base text-slate-ink focus:outline-none focus:ring-2 focus:ring-plum-primary focus:bg-white transition-all"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="bus-from-input" class="block text-sm font-semibold text-slate-ink mb-1.5">
+              From (Start)
+            </label>
+            <input
+              type="text"
+              id="bus-from-input"
+              required
+              maxlength="30"
+              placeholder="e.g., Hyderabad"
+              class="w-full px-4 py-3 rounded-xl border border-lavender-border bg-lavender-canvas/50 text-base text-slate-ink focus:outline-none focus:ring-2 focus:ring-plum-primary focus:bg-white transition-all"
+            />
+          </div>
+          <div>
+            <label for="bus-to-input" class="block text-sm font-semibold text-slate-ink mb-1.5">
+              To (Destination)
+            </label>
+            <input
+              type="text"
+              id="bus-to-input"
+              required
+              maxlength="30"
+              placeholder="e.g., Vijayawada"
+              class="w-full px-4 py-3 rounded-xl border border-lavender-border bg-lavender-canvas/50 text-base text-slate-ink focus:outline-none focus:ring-2 focus:ring-plum-primary focus:bg-white transition-all"
+            />
+          </div>
+        </div>
+
+        <div id="modal-error-msg" class="hidden rounded-xl bg-rose-cancel border border-rose-border px-4 py-3 text-sm font-medium text-rose-text"></div>
+
+        <div class="pt-3 flex items-center justify-end gap-3">
+          <button
+            type="button"
+            id="cancel-modal-btn"
+            class="px-5 py-3 rounded-xl border border-lavender-border bg-white hover:bg-lavender-tint text-sm font-semibold text-slate-ink transition-colors"
+          >
+            Close
+          </button>
+          <button
+            type="submit"
+            class="px-6 py-3 rounded-xl bg-plum-primary hover:bg-plum-hover text-sm font-bold text-white shadow-sm transition-colors"
+          >
+            Save Bus
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- C Source Code & Live C Console Modal -->
+  <div id="c-code-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-ink/45 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="c-modal-title">
+    <div class="bg-lavender-card border border-lavender-border rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl animate-in overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-lavender-border bg-lavender-tint/60">
+        <div>
+          <h3 id="c-modal-title" class="font-display text-lg sm:text-xl font-bold text-slate-ink">
+            C Language Source & Console Output
+          </h3>
+          <p class="text-xs text-slate-muted mt-0.5">
+            Complete C program with From &rarr; To routes + live console log of your actions
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="copy-c-code-btn"
+            class="px-3.5 py-2 rounded-xl bg-plum-primary hover:bg-plum-hover text-white text-xs font-semibold transition-colors"
+          >
+            Copy C Code
+          </button>
+          <button type="button" id="close-c-modal-btn" class="p-2 rounded-xl text-slate-muted hover:bg-lavender-soft transition-colors" aria-label="Close">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 overflow-y-auto divide-y lg:divide-y-0 lg:divide-x divide-lavender-border">
+        <div class="lg:col-span-7 p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-plum-deep">bus_reservation.c (Updated with From & To)</span>
+            <span class="font-mono text-[11px] text-slate-muted">GCC / C99</span>
+          </div>
+          <pre id="c-source-display" class="flex-1 rounded-2xl bg-lavender-canvas border border-lavender-border p-4 font-mono text-xs text-slate-ink overflow-auto max-h-[55vh] leading-relaxed"></pre>
+        </div>
+
+        <div class="lg:col-span-5 p-5 flex flex-col bg-lavender-tint/30">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-plum-deep">C Terminal Execution Output</span>
+            <span class="font-mono text-[11px] text-mint-text font-semibold">Live Sync</span>
+          </div>
+          <pre id="c-console-output" class="flex-1 rounded-2xl bg-slate-ink text-lavender-soft p-4 font-mono text-xs overflow-auto max-h-[55vh] leading-relaxed whitespace-pre-wrap"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Login and Create Account Dialog -->
+  <div id="auth-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-ink/45 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="bg-lavender-card border border-lavender-border rounded-3xl max-w-md w-full shadow-2xl animate-in overflow-hidden">
+      <div class="flex items-start justify-between px-6 py-5 border-b border-lavender-border">
+        <div>
+          <h2 id="auth-title" class="font-display text-xl font-bold text-slate-ink">Log In</h2>
+          <p id="auth-subtitle" class="text-sm text-slate-muted mt-1">Log in to your CoachLine demo account.</p>
+        </div>
+        <button type="button" id="close-auth-btn" class="p-2 rounded-xl text-slate-muted hover:bg-lavender-tint" aria-label="Close login dialog">✕</button>
+      </div>
+
+      <form id="login-form" class="p-6 space-y-4">
+        <label class="block text-sm font-semibold text-slate-ink" for="login-email">Email address
+          <input id="login-email" name="email" type="email" autocomplete="email" required class="mt-1.5 w-full rounded-xl border border-lavender-border bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-plum-primary/40" placeholder="you@example.com" />
+        </label>
+        <label class="block text-sm font-semibold text-slate-ink" for="login-password">Password
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required class="mt-1.5 w-full rounded-xl border border-lavender-border bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-plum-primary/40" placeholder="Enter your password" />
+        </label>
+        <p id="login-error" class="hidden text-sm text-rose-text" role="alert"></p>
+        <button type="submit" class="w-full rounded-xl bg-plum-primary hover:bg-plum-hover px-4 py-3 text-sm font-bold text-white">Log In</button>
+        <p class="text-center text-sm text-slate-muted">New here? <button type="button" id="show-signup-link" class="font-bold text-plum-deep hover:underline">Sign up / Create an account</button></p>
+      </form>
+
+      <form id="signup-form" class="hidden p-6 space-y-4">
+        <label class="block text-sm font-semibold text-slate-ink" for="signup-name">Full name
+          <input id="signup-name" name="name" type="text" autocomplete="name" required maxlength="60" class="mt-1.5 w-full rounded-xl border border-lavender-border bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-plum-primary/40" placeholder="Your name" />
+        </label>
+        <label class="block text-sm font-semibold text-slate-ink" for="signup-email">Email address
+          <input id="signup-email" name="email" type="email" autocomplete="email" required class="mt-1.5 w-full rounded-xl border border-lavender-border bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-plum-primary/40" placeholder="you@example.com" />
+        </label>
+        <label class="block text-sm font-semibold text-slate-ink" for="signup-password">Create password
+          <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" required class="mt-1.5 w-full rounded-xl border border-lavender-border bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-plum-primary/40" placeholder="At least 8 characters" />
+        </label>
+        <label class="block text-sm font-semibold text-slate-ink" for="signup-confirm-password">Confirm password
+          <input id="signup-confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="8" required class="mt-1.5 w-full rounded-xl border border-lavender-border bg-white px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-plum-primary/40" placeholder="Enter your password again" />
+        </label>
+        <p id="signup-error" class="hidden text-sm text-rose-text" role="alert"></p>
+        <button type="submit" class="w-full rounded-xl bg-plum-primary hover:bg-plum-hover px-4 py-3 text-sm font-bold text-white">Create Account</button>
+        <p class="text-center text-sm text-slate-muted">Already registered? <button type="button" id="show-login-link" class="font-bold text-plum-deep hover:underline">Log in</button></p>
+        <p class="text-xs leading-relaxed text-slate-muted">Demo only: accounts are kept in this browser tab and cleared when the page is refreshed. Secure accounts need a server.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Banner Area -->
+  <div id="toast-area" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
+
+  <script>
+    const MAX_BUSES = 5;
+    const MAX_SEATS = 40;
+
+    function createSeatArray(reservedNumbers) {
+      const arr = new Array(MAX_SEATS).fill(0);
+      reservedNumbers.forEach((n) => {
+        if (n >= 1 && n <= MAX_SEATS) arr[n - 1] = 1;
+      });
+      return arr;
+    }
+
+    let buses = [
+      {
+        id: 101,
+        name: 'Metro Express 101',
+        from: 'Hyderabad',
+        to: 'Bangalore',
+        seats: createSeatArray([2, 3, 7, 14, 15, 22]),
+      },
+      {
+        id: 204,
+        name: 'Deccan Voyager 204',
+        from: 'Hyderabad',
+        to: 'Chennai',
+        seats: createSeatArray([1, 4, 5, 8, 9, 12, 13, 18, 25, 26, 31, 32]),
+      },
+      {
+        id: 309,
+        name: 'Highland Link 309',
+        from: 'Secunderabad',
+        to: 'Tirupati',
+        seats: createSeatArray([10, 11]),
+      },
+    ];
+
+    let activeBusId = 101;
+    let selectedSeat = 1;
+    let selectedSeats = new Set();
+    let routeFilter = 'ALL';
+    let cConsoleLog = [
+      'Bus Reservation System (C Engine Ready)',
+      '1. Add Bus | 2. Display Buses | 3. Reserve Seat | 4. Cancel Reservation',
+      '--------------------------------------------------------------------',
+    ];
+
+    const C_SOURCE_CODE = `#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_BUSES 5
+#define MAX_SEATS 40
+
+struct Bus {
+    int id;
+    char name[50];
+    char from[30];
+    char to[30];
+    int availableSeats;
+    int seats[MAX_SEATS];
+};
+
+struct Bus buses[MAX_BUSES];
+int busCount = 0;
+
+void addBus() {
+    if (busCount >= MAX_BUSES) {
+        printf("Cannot add more buses. The list is full.\\n");
+        return;
+    }
+    struct Bus newBus;
+    printf("Enter Bus ID: ");
+    scanf("%d", &newBus.id);
+    printf("Enter Bus Name: ");
+    scanf("%s", newBus.name);
+    printf("Enter From City: ");
+    scanf("%s", newBus.from);
+    printf("Enter To Destination: ");
+    scanf("%s", newBus.to);
+
+    newBus.availableSeats = MAX_SEATS;
+    for (int i = 0; i < MAX_SEATS; i++) {
+        newBus.seats[i] = 0;
+    }
+    buses[busCount++] = newBus;
+    printf("Bus added successfully!\\n");
+}
+
+void displayBuses() {
+    if (busCount == 0) {
+        printf("No buses to display.\\n");
+        return;
+    }
+    printf("ID\\tName\\t\\tFrom -> To\\t\\tAvailable\\n");
+    printf("---------------------------------------------------------\\n");
+    for (int i = 0; i < busCount; i++) {
+        printf("%d\\t%s\\t%s -> %s\\t%d\\n",
+               buses[i].id, buses[i].name,
+               buses[i].from, buses[i].to,
+               buses[i].availableSeats);
+    }
+}
+
+void reserveSeat() {
+    int busId, seatNumber, numberOfSeats;
+    printf("Enter Bus ID: ");
+    scanf("%d", &busId);
+    struct Bus *selectedBus = NULL;
+    for (int i = 0; i < busCount; i++) {
+        if (buses[i].id == busId) {
+            selectedBus = &buses[i];
+            break;
+        }
+    }
+    if (selectedBus == NULL) {
+        printf("Bus with ID %d not found.\\n", busId);
+        return;
+    }
+    printf("How many seats do you want to reserve? ");
+    scanf("%d", &numberOfSeats);
+    if (numberOfSeats < 1 || numberOfSeats > selectedBus->availableSeats) {
+        printf("Please enter a number from 1 to %d.\\n", selectedBus->availableSeats);
+        return;
+    }
+    for (int i = 0; i < numberOfSeats; i++) {
+        printf("Enter seat number %d (1-%d): ", i + 1, MAX_SEATS);
+        scanf("%d", &seatNumber);
+        if (seatNumber < 1 || seatNumber > MAX_SEATS || selectedBus->seats[seatNumber - 1] == 1) {
+            printf("Invalid seat number or seat already reserved. Try again.\\n");
+            i--;
+            continue;
+        }
+        selectedBus->seats[seatNumber - 1] = 1;
+        selectedBus->availableSeats--;
+        printf("Seat %d reserved successfully.\\n", seatNumber);
+    }
+    printf("%d seat(s) reserved on %s (%s -> %s).\\n",
+           numberOfSeats, selectedBus->name, selectedBus->from, selectedBus->to);
+}
+
+void cancelReservation() {
+    int busId, seatNumber;
+    printf("Enter Bus ID: ");
+    scanf("%d", &busId);
+    struct Bus *selectedBus = NULL;
+    for (int i = 0; i < busCount; i++) {
+        if (buses[i].id == busId) {
+            selectedBus = &buses[i];
+            break;
+        }
+    }
+    if (selectedBus == NULL) {
+        printf("Bus with ID %d not found.\\n", busId);
+        return;
+    }
+    printf("Enter Seat Number (1-%d): ", MAX_SEATS);
+    scanf("%d", &seatNumber);
+    if (seatNumber < 1 || seatNumber > MAX_SEATS || selectedBus->seats[seatNumber - 1] == 0) {
+        printf("Invalid seat number or seat not reserved.\\n");
+        return;
+    }
+    selectedBus->seats[seatNumber - 1] = 0;
+    selectedBus->availableSeats++;
+    printf("Seat %d canceled on %s.\\n", seatNumber, selectedBus->name);
+}`;
+
+    function padTwo(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function getActiveBus() {
+      return buses.find((b) => b.id === activeBusId) || buses[0] || null;
+    }
+
+    function getAvailableCount(bus) {
+      return bus.seats.filter((s) => s === 0).length;
+    }
+
+    function getSeatPosition(seatNum) {
+      const posInRow = (seatNum - 1) % 4;
+      return posInRow === 0 || posInRow === 3 ? 'Window' : 'Aisle';
+    }
+
+    function appendCLog(lines) {
+      cConsoleLog.push(...lines);
+      const out = document.getElementById('c-console-output');
+      if (out) {
+        out.textContent = cConsoleLog.join('\n');
+        out.scrollTop = out.scrollHeight;
+      }
+    }
+
+    function showFeedback(message, isError = false) {
+      const area = document.getElementById('toast-area');
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto w-full rounded-2xl px-5 py-3.5 shadow-lg border flex items-center gap-3 text-sm font-semibold animate-in ${
+        isError
+          ? 'bg-rose-cancel border-rose-border text-rose-text'
+          : 'bg-plum-deep border-plum-primary text-white'
+      }`;
+      el.innerHTML = `
+        <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isError ? 'bg-rose-500' : 'bg-emerald-400'}"></span>
+        <span>${message}</span>
+      `;
+      area.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 180ms ease';
+        setTimeout(() => el.remove(), 180);
+      }, 3000);
+    }
+
+    function renderRouteFilters() {
+      const filterBar = document.getElementById('route-filter-bar');
+      if (!filterBar) return;
+
+      const uniqueRoutes = [];
+      buses.forEach((b) => {
+        const key = `${b.from}->${b.to}`;
+        if (!uniqueRoutes.some((r) => r.key === key)) {
+          uniqueRoutes.push({ key, from: b.from, to: b.to });
+        }
+      });
+
+      const allActive = routeFilter === 'ALL';
+      let html = `
+        <button
+          type="button"
+          onclick="setRouteFilter('ALL')"
+          class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+            allActive
+              ? 'bg-plum-primary text-white shadow-xs'
+              : 'bg-white text-slate-muted border border-lavender-border hover:border-plum-primary/50'
+          }"
+        >
+          All Routes (${buses.length})
+        </button>
+      `;
+
+      uniqueRoutes.forEach((r) => {
+        const isActive = routeFilter === r.key;
+        html += `
+          <button
+            type="button"
+            onclick="setRouteFilter('${r.key}')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              isActive
+                ? 'bg-plum-primary text-white shadow-xs'
+                : 'bg-white text-slate-ink border border-lavender-border hover:border-plum-primary/50'
+            }"
+          >
+            <span>${r.from}</span>
+            <span class="opacity-75">&rarr;</span>
+            <span>${r.to}</span>
+          </button>
+        `;
+      });
+
+      filterBar.innerHTML = html;
+    }
+
+    function renderBusCards() {
+      const grid = document.getElementById('bus-cards-grid');
+      const headerCount = document.getElementById('header-fleet-count');
+      const addBtn = document.getElementById('open-add-bus-btn');
+
+      renderRouteFilters();
+
+      headerCount.textContent = `${buses.length} of ${MAX_BUSES} Buses Ready`;
+      if (buses.length >= MAX_BUSES) {
+        addBtn.classList.add('opacity-50');
+      } else {
+        addBtn.classList.remove('opacity-50');
+      }
+
+      if (buses.length === 0) {
+        grid.innerHTML = '';
+        return;
+      }
+
+      const visibleBuses =
+        routeFilter === 'ALL'
+          ? buses
+          : buses.filter((b) => `${b.from}->${b.to}` === routeFilter);
+
+      grid.innerHTML = visibleBuses
+        .map((bus) => {
+          const isSelected = bus.id === activeBusId;
+          const free = getAvailableCount(bus);
+          return `
+            <button
+              type="button"
+              role="option"
+              aria-selected="${isSelected}"
+              onclick="selectBus(${bus.id})"
+              class="text-left rounded-2xl p-4 sm:p-5 border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-plum-primary/40 ${
+                isSelected
+                  ? 'bg-lavender-tint border-plum-primary shadow-sm ring-1 ring-plum-primary/30'
+                  : 'bg-lavender-card border-lavender-border hover:border-plum-primary/50 hover:bg-lavender-tint/40'
+              }"
+            >
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold tabular-nums ${
+                  isSelected
+                    ? 'bg-plum-primary text-white'
+                    : 'bg-lavender-tint text-plum-deep border border-lavender-border'
+                }">
+                  Bus #${bus.id}
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold tabular-nums ${
+                  free > 0 ? 'text-mint-text' : 'text-rose-text'
+                }">
+                  <span class="w-2 h-2 rounded-full ${free > 0 ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+                  ${free} seats open
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2 px-3 py-2 rounded-xl mb-2 ${
+                isSelected ? 'bg-white/90 border border-lavender-border' : 'bg-lavender-tint/70'
+              }">
+                <span class="text-xs font-bold text-slate-ink truncate">${bus.from}</span>
+                <svg class="w-3.5 h-3.5 text-plum-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                  <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+                <span class="text-xs font-bold text-plum-deep truncate">${bus.to}</span>
+              </div>
+
+              <div class="font-display text-sm font-semibold text-slate-muted truncate">
+                ${bus.name}
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function renderSeatMap() {
+      const bus = getActiveBus();
+      const grid = document.getElementById('seat-grid');
+      const subtitle = document.getElementById('active-bus-subtitle');
+      const cabinWrapper = document.getElementById('coach-cabin-wrapper');
+      const emptyView = document.getElementById('empty-bus-view');
+
+      if (!bus) {
+        cabinWrapper.classList.add('hidden');
+        emptyView.classList.remove('hidden');
+        subtitle.textContent = 'No bus selected';
+        return;
+      }
+
+      cabinWrapper.classList.remove('hidden');
+      emptyView.classList.add('hidden');
+
+      const free = getAvailableCount(bus);
+      subtitle.textContent = `${bus.from} → ${bus.to} (${bus.name}) · ${free} of ${MAX_SEATS} seats free`;
+
+      let rowsHtml = '';
+      for (let r = 0; r < 10; r++) {
+        const base = r * 4;
+        const rowSeats = [base + 1, base + 2, base + 3, base + 4];
+
+        rowsHtml += `<div class="grid grid-cols-[1fr_1fr_32px_1fr_1fr] gap-2 items-center">`;
+        rowSeats.forEach((seatNum, idx) => {
+          if (idx === 2) {
+            rowsHtml += `
+              <div class="text-center font-mono text-[11px] font-semibold text-slate-muted/70 select-none tabular-nums">
+                ${r + 1}
+              </div>
+            `;
+          }
+
+          const isReserved = bus.seats[seatNum - 1] === 1;
+          const isSelected = selectedSeats.has(seatNum) ||
+            (isReserved && selectedSeats.size === 0 && selectedSeat === seatNum);
+
+          let btnClasses = '';
+          let statusLabel = '';
+
+          if (isSelected) {
+            btnClasses =
+              'bg-plum-primary text-white border-plum-primary shadow-seat-selected ring-2 ring-plum-primary/30';
+            statusLabel = isReserved ? 'Picked · Taken' : 'Selected';
+          } else if (isReserved) {
+            btnClasses =
+              'bg-lavender-tint/90 text-slate-muted border-lavender-border hover:border-plum-primary/40';
+            statusLabel = 'Taken';
+          } else {
+            btnClasses =
+              'bg-mint-available text-mint-text border-mint-border hover:border-emerald-400';
+            statusLabel = 'Free';
+          }
+
+          rowsHtml += `
+            <button
+              type="button"
+              onclick="selectSeat(${seatNum})"
+              aria-label="Seat ${padTwo(seatNum)}, ${getSeatPosition(seatNum)}, ${isReserved ? 'Taken' : 'Free'}"
+              aria-pressed="${isSelected}"
+              class="seat-btn rounded-xl border py-2.5 px-1 flex flex-col items-center justify-center focus:outline-none focus:ring-2 focus:ring-plum-primary/40 ${btnClasses}"
+            >
+              <span class="font-display text-sm sm:text-base font-bold leading-none tabular-nums">${padTwo(seatNum)}</span>
+              <span class="text-[10px] font-semibold mt-1 leading-none opacity-90">${statusLabel}</span>
+            </button>
+          `;
+        });
+        rowsHtml += `</div>`;
+      }
+
+      grid.innerHTML = rowsHtml;
+    }
+
+    function renderConfirmationPanel() {
+      const bus = getActiveBus();
+      const bookBtn = document.getElementById('book-seat-btn');
+      const cancelBtn = document.getElementById('cancel-seat-btn');
+
+      if (!bus) {
+        bookBtn.disabled = true;
+        cancelBtn.disabled = true;
+        return;
+      }
+
+      const isReserved = bus.seats[selectedSeat - 1] === 1;
+      const position = getSeatPosition(selectedSeat);
+      const selectedSeatNumbers = [...selectedSeats].sort((a, b) => a - b);
+      const bookLabel = document.getElementById('book-seat-label');
+
+      document.getElementById('summary-bus-name').textContent = bus.name;
+      document.getElementById('summary-bus-route').innerHTML = `
+        <span>${bus.from}</span>
+        <span aria-hidden="true">&rarr;</span>
+        <span>${bus.to}</span>
+      `;
+      document.getElementById('summary-bus-id').textContent = `Bus #${bus.id}`;
+      document.getElementById('summary-seat-box').textContent = selectedSeatNumbers.length || padTwo(selectedSeat);
+      document.getElementById('summary-seat-label').textContent = selectedSeatNumbers.length
+        ? `Seats ${selectedSeatNumbers.map(padTwo).join(', ')}`
+        : `Seat ${padTwo(selectedSeat)} (${position})`;
+
+      const statusText = document.getElementById('summary-seat-status-text');
+      const statusBadge = document.getElementById('summary-status-badge');
+
+      if (selectedSeatNumbers.length > 0) {
+        statusText.textContent = 'Ready to book selected seats';
+        statusText.className = 'text-sm text-mint-text font-medium mt-0.5';
+        statusBadge.className =
+          'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-lavender-soft text-plum-deep border border-lavender-border';
+        statusBadge.textContent = `${selectedSeatNumbers.length} selected`;
+        bookLabel.textContent = `Book Selected Seats (${selectedSeatNumbers.length})`;
+        bookBtn.disabled = false;
+        cancelBtn.disabled = true;
+      } else if (isReserved) {
+        bookLabel.textContent = 'Book Selected Seats (0)';
+        statusText.textContent = 'Currently booked';
+        statusText.className = 'text-sm text-rose-text font-medium mt-0.5';
+        statusBadge.className =
+          'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-cancel text-rose-text border border-rose-border';
+        statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Taken`;
+
+        bookBtn.disabled = true;
+        cancelBtn.disabled = false;
+      } else {
+        bookLabel.textContent = 'Book Selected Seats (0)';
+        statusText.textContent = 'Select one or more free seats';
+        statusText.className = 'text-sm text-mint-text font-medium mt-0.5';
+        statusBadge.className =
+          'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-mint-available text-mint-text border border-mint-border';
+        statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Free`;
+
+        bookBtn.disabled = true;
+        cancelBtn.disabled = true;
+      }
+    }
+
+    function renderLiveCStruct() {
+      const box = document.getElementById('live-c-struct');
+      const bus = getActiveBus();
+      if (!box) return;
+      if (!bus) {
+        box.textContent = 'int busCount = 0; // struct Bus buses[5] empty';
+        return;
+      }
+      const idx = buses.findIndex((b) => b.id === bus.id);
+      const free = getAvailableCount(bus);
+      const seatVal = bus.seats[selectedSeat - 1];
+      box.textContent =
+`buses[${idx}] = {
+  id: ${bus.id},
+  from: "${bus.from}", to: "${bus.to}",
+  availableSeats: ${free},
+  seats[${selectedSeat - 1}]: ${seatVal} // ${seatVal === 1 ? 'Reserved' : 'Available'}
+};`;
+    }
+
+    function renderAll() {
+      renderBusCards();
+      renderSeatMap();
+      renderConfirmationPanel();
+      renderLiveCStruct();
+    }
+
+    window.setRouteFilter = function (filterKey) {
+      routeFilter = filterKey;
+      if (filterKey !== 'ALL') {
+        const match = buses.find((b) => `${b.from}->${b.to}` === filterKey);
+        if (match && match.id !== activeBusId) {
+          activeBusId = match.id;
+          selectedSeats.clear();
+          selectedSeat = 1;
+        }
+      }
+      renderAll();
+    };
+
+    window.selectBus = function (busId) {
+      if (busId !== activeBusId) {
+        selectedSeats.clear();
+        selectedSeat = 1;
+      }
+      activeBusId = busId;
+      renderAll();
+    };
+
+    window.selectSeat = function (seatNum) {
+      selectedSeat = seatNum;
+      const bus = getActiveBus();
+      if (bus && bus.seats[seatNum - 1] === 1) {
+        // A taken seat is selected by itself so it can be canceled.
+        selectedSeats.clear();
+      } else if (selectedSeats.has(seatNum)) {
+        selectedSeats.delete(seatNum);
+      } else {
+        selectedSeats.add(seatNum);
+      }
+      renderAll();
+    };
+
+    document.getElementById('book-seat-btn').addEventListener('click', () => {
+      const bus = getActiveBus();
+      if (!bus) return;
+
+      const seatNumbers = [...selectedSeats].sort((a, b) => a - b);
+      if (seatNumbers.length === 0) {
+        showFeedback('Select at least one free seat first.', true);
+        return;
+      }
+
+      if (seatNumbers.some((seatNumber) => bus.seats[seatNumber - 1] === 1)) {
+        showFeedback('One of those seats is already taken. Please select the seats again.', true);
+        selectedSeats.clear();
+        renderAll();
+        return;
+      }
+
+      seatNumbers.forEach((seatNumber) => {
+        bus.seats[seatNumber - 1] = 1;
+      });
+      appendCLog([
+        `> Choice: 3 (reserveSeat)`,
+        `Enter Bus ID: ${bus.id}`,
+        `Seat Numbers: ${seatNumbers.join(', ')}`,
+        `${seatNumbers.length} seat(s) reserved successfully on ${bus.name} (${bus.from} -> ${bus.to}).`,
+        '',
+      ]);
+      showFeedback(`${seatNumbers.length} seat(s) booked on ${bus.from} → ${bus.to}!`);
+      selectedSeats.clear();
+      renderAll();
+    });
+
+    document.getElementById('cancel-seat-btn').addEventListener('click', () => {
+      const bus = getActiveBus();
+      if (!bus) return;
+
+      if (bus.seats[selectedSeat - 1] === 0) {
+        showFeedback(`Seat ${padTwo(selectedSeat)} is not booked yet.`, true);
+        return;
+      }
+
+      bus.seats[selectedSeat - 1] = 0;
+      appendCLog([
+        `> Choice: 4 (cancelReservation)`,
+        `Enter Bus ID: ${bus.id}`,
+        `Enter Seat Number (1-40): ${selectedSeat}`,
+        `Seat ${selectedSeat} reservation canceled successfully on ${bus.name}.`,
+        '',
+      ]);
+      showFeedback(`Booking cancelled for Seat ${padTwo(selectedSeat)}.`);
+      renderAll();
+    });
+
+    const modal = document.getElementById('add-bus-modal');
+    const modalForm = document.getElementById('add-bus-form');
+    const modalError = document.getElementById('modal-error-msg');
+
+    window.openAddBusModal = function () {
+      if (buses.length >= MAX_BUSES) {
+        showFeedback(`Maximum limit of ${MAX_BUSES} buses reached.`, true);
+        return;
+      }
+      modalError.classList.add('hidden');
+      modalForm.reset();
+      const nextId = buses.reduce((max, b) => Math.max(max, b.id), 100) + 1;
+      document.getElementById('bus-number-input').value = nextId;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('bus-route-input').focus();
+    };
+
+    function closeAddBusModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('open-add-bus-btn').addEventListener('click', openAddBusModal);
+    document.getElementById('close-modal-btn').addEventListener('click', closeAddBusModal);
+    document.getElementById('cancel-modal-btn').addEventListener('click', closeAddBusModal);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeAddBusModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAddBusModal();
+    });
+
+    modalForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (buses.length >= MAX_BUSES) {
+        modalError.textContent = `You can only add up to ${MAX_BUSES} buses.`;
+        modalError.classList.remove('hidden');
+        return;
+      }
+
+      const idVal = parseInt(document.getElementById('bus-number-input').value, 10);
+      const nameVal = document.getElementById('bus-route-input').value.trim();
+      const fromVal = document.getElementById('bus-from-input').value.trim();
+      const toVal = document.getElementById('bus-to-input').value.trim();
+
+      if (isNaN(idVal) || idVal <= 0) {
+        modalError.textContent = 'Please enter a valid bus number.';
+        modalError.classList.remove('hidden');
+        return;
+      }
+
+      if (buses.some((b) => b.id === idVal)) {
+        modalError.textContent = `Bus #${idVal} already exists. Please use a different number.`;
+        modalError.classList.remove('hidden');
+        return;
+      }
+
+      if (!nameVal || !fromVal || !toVal) {
+        modalError.textContent = 'Please fill in the bus name, starting city, and destination.';
+        modalError.classList.remove('hidden');
+        return;
+      }
+
+      buses.push({
+        id: idVal,
+        name: nameVal,
+        from: fromVal,
+        to: toVal,
+        seats: new Array(MAX_SEATS).fill(0),
+      });
+
+      routeFilter = 'ALL';
+      activeBusId = idVal;
+      selectedSeat = 1;
+      appendCLog([
+        `> Choice: 1 (addBus)`,
+        `Enter Bus ID: ${idVal}`,
+        `Enter Bus Name: ${nameVal}`,
+        `Enter From -> To: ${fromVal} -> ${toVal}`,
+        `Bus added successfully! (busCount = ${buses.length})`,
+        '',
+      ]);
+      closeAddBusModal();
+      showFeedback(`${nameVal} (${fromVal} → ${toVal}) added with 40 free seats!`);
+      renderAll();
+    });
+
+    const cModal = document.getElementById('c-code-modal');
+    document.getElementById('c-source-display').textContent = C_SOURCE_CODE;
+    document.getElementById('c-console-output').textContent = cConsoleLog.join('\n');
+
+    document.getElementById('open-c-code-btn').addEventListener('click', () => {
+      cModal.classList.remove('hidden');
+      cModal.classList.add('flex');
+    });
+
+    document.getElementById('close-c-modal-btn').addEventListener('click', () => {
+      cModal.classList.add('hidden');
+      cModal.classList.remove('flex');
+    });
+
+    cModal.addEventListener('click', (e) => {
+      if (e.target === cModal) {
+        cModal.classList.add('hidden');
+        cModal.classList.remove('flex');
+      }
+    });
+
+    document.getElementById('copy-c-code-btn').addEventListener('click', () => {
+      const textarea = document.createElement('textarea');
+      textarea.value = C_SOURCE_CODE;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showFeedback('Updated C source code copied to clipboard!');
+    });
+
+    // Front-end demonstration only. A real login system must use a secure server.
+    const demoAccounts = [];
+    let signedInUser = null;
+    const authModal = document.getElementById('auth-modal');
+    const loginForm = document.getElementById('login-form');
+    const signupForm = document.getElementById('signup-form');
+    const loginError = document.getElementById('login-error');
+    const signupError = document.getElementById('signup-error');
+
+    function showAuthError(element, message) {
+      element.textContent = message;
+      element.classList.remove('hidden');
+    }
+
+    function clearAuthErrors() {
+      [loginError, signupError].forEach((element) => {
+        element.textContent = '';
+        element.classList.add('hidden');
+      });
+    }
+
+    function openAuth(mode) {
+      clearAuthErrors();
+      const isSignup = mode === 'signup';
+      document.getElementById('auth-title').textContent = isSignup ? 'Create Account' : 'Log In';
+      document.getElementById('auth-subtitle').textContent = isSignup
+        ? 'Create a demo account to personalize your session.'
+        : 'Log in to your CoachLine demo account.';
+      loginForm.classList.toggle('hidden', isSignup);
+      signupForm.classList.toggle('hidden', !isSignup);
+      authModal.classList.remove('hidden');
+      authModal.classList.add('flex');
+      const firstField = isSignup ? document.getElementById('signup-name') : document.getElementById('login-email');
+      firstField.focus();
+    }
+
+    function closeAuth() {
+      authModal.classList.add('hidden');
+      authModal.classList.remove('flex');
+      clearAuthErrors();
+    }
+
+    function updateAuthButtons() {
+      const guestActions = document.getElementById('auth-guest-actions');
+      const userActions = document.getElementById('auth-user-actions');
+      guestActions.classList.toggle('hidden', Boolean(signedInUser));
+      userActions.classList.toggle('hidden', !signedInUser);
+      userActions.classList.toggle('flex', Boolean(signedInUser));
+      document.getElementById('signed-in-label').textContent = signedInUser ? `Hi, ${signedInUser.name}` : '';
+    }
+
+    document.getElementById('open-login-btn').addEventListener('click', () => openAuth('login'));
+    document.getElementById('open-signup-btn').addEventListener('click', () => openAuth('signup'));
+    document.getElementById('show-signup-link').addEventListener('click', () => openAuth('signup'));
+    document.getElementById('show-login-link').addEventListener('click', () => openAuth('login'));
+    document.getElementById('close-auth-btn').addEventListener('click', closeAuth);
+
+    authModal.addEventListener('click', (event) => {
+      if (event.target === authModal) closeAuth();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !authModal.classList.contains('hidden')) closeAuth();
+    });
+
+    signupForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearAuthErrors();
+      const name = document.getElementById('signup-name').value.trim();
+      const email = document.getElementById('signup-email').value.trim().toLowerCase();
+      const password = document.getElementById('signup-password').value;
+      const confirmation = document.getElementById('signup-confirm-password').value;
+
+      if (password !== confirmation) {
+        showAuthError(signupError, 'The passwords do not match. Please try again.');
+        return;
+      }
+      if (demoAccounts.some((account) => account.email === email)) {
+        showAuthError(signupError, 'An account with this email already exists in this tab.');
+        return;
+      }
+
+      demoAccounts.push({ name, email, password });
+      signedInUser = { name, email };
+      signupForm.reset();
+      closeAuth();
+      updateAuthButtons();
+      showFeedback('Demo account created. You are now logged in.');
+    });
+
+    loginForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearAuthErrors();
+      const email = document.getElementById('login-email').value.trim().toLowerCase();
+      const password = document.getElementById('login-password').value;
+      const account = demoAccounts.find((entry) => entry.email === email && entry.password === password);
+
+      if (!account) {
+        showAuthError(loginError, 'Account not found in this tab. Create an account first, or check your details.');
+        return;
+      }
+      signedInUser = { name: account.name, email: account.email };
+      loginForm.reset();
+      closeAuth();
+      updateAuthButtons();
+      showFeedback('You are now logged in.');
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      signedInUser = null;
+      updateAuthButtons();
+      showFeedback('You have signed out.');
+    });
+
+    updateAuthButtons();
+
+    renderAll();
+  </script>
+</body>
+</html>
